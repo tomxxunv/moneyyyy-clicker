@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moneyyyy Clicker [UPD]</title>
+
+<!-- Firebase v8 -->
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+<style>
+*{box-sizing:border-box;}
+html,body{width:100%;height:100%;margin:0;padding:0;overflow-x:hidden;}
+body{
+    font-family:'Trebuchet MS',sans-serif;
+    text-align:center;
+    margin-top:40px;
+    background:linear-gradient(135deg,#1e1e2f,#2a2a40);
+    color:#fff;
+}
+h1{
+    font-size:48px;
+    font-weight:900;
+    color:#00eaff;
+    text-shadow:0 0 10px #00eaff;
+}
+#money,#pv{
+    font-size:32px;
+    font-weight:bold;
+    color:#00ff9d;
+    text-shadow:0 0 8px #00ff9d;
+}
+#pvContainer{
+    width:80%;
+    height:35px;
+    background:rgba(255,255,255,0.2);
+    border-radius:20px;
+    margin:20px auto;
+}
+#pvBar{
+    height:100%;
+    width:100%;
+    background:#4caf50;
+    transition:width .3s;
+}
+.btn{
+    padding:12px 25px;
+    margin:10px;
+    font-size:20px;
+    border:none;
+    border-radius:12px;
+    cursor:pointer;
+    background:linear-gradient(135deg,#00aaff,#0055ff);
+    color:white;
+    width:85%;
+    max-width:350px;
+}
+.btn:hover{transform:scale(1.06);}
+#clickImage{
+    width:220px;
+    cursor:pointer;
+    margin:20px;
+    filter:drop-shadow(0 0 10px #00eaff);
+}
+#announcement{
+    position:fixed;
+    top:20px;
+    left:50%;
+    transform:translateX(-50%);
+    background:#000c;
+    color:#fff;
+    padding:15px 25px;
+    border-radius:12px;
+    font-size:20px;
+    display:none;
+    z-index:9999;
+}
+#devConsole{
+    position:fixed;
+    bottom:10px;
+    right:10px;
+    width:260px;
+    background:#000a;
+    color:#0f0;
+    padding:10px;
+    border-radius:8px;
+    display:none;
+}
+#commandMenu,#consoleInput{
+    width:100%;
+    background:#020;
+    color:#0f0;
+    border:1px solid #0f0;
+}
+#consoleInput{height:60px;}
+</style>
+</head>
+
+<body>
+
+<h1>Moneyyyy Clicker [UPD]</h1>
+
+<p>💰 Money : <span id="money">0</span></p>
+<div id="pvContainer"><div id="pvBar"></div></div>
+<p>❤️ PV : <span id="pv">100</span></p>
+
+<img id="clickImage" src="https://cdn-icons-png.flaticon.com/512/138/138292.png">
+
+<h2>🛒 Boutique</h2>
+<button class="btn" id="auto1">🔧 AutoClicker +1 (1000)</button>
+<button class="btn" id="auto2">⚡ Super AutoClicker +5 (50000)</button>
+<button class="btn" id="heal">❤️ Heal +50 (2000)</button>
+
+<h2>🎯 Objectif</h2>
+<p id="objectifText">Atteins 5000 money pour débloquer le POWER BOOST !</p>
+<p id="rewardStatus">Récompense non obtenue ❌</p>
+<button class="btn" id="useBoost" disabled>🔥 Utiliser Power Boost</button>
+
+<div id="devConsole">
+    <b>Console Dev</b>
+    <select id="commandMenu">
+        <option value="">-- Commande --</option>
+        <option value="givemoney">Give Money</option>
+        <option value="announce">Annonce globale</option>
+    </select>
+    <textarea id="consoleInput"></textarea>
+    <button class="btn" id="runCommand">Exécuter</button>
+</div>
+
+<div id="announcement"></div>
+
+<!-- Sons -->
+<audio id="hitSound" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_9c86d9e8f7.mp3"></audio>
+
+<script>
+/* 🔥 CONFIG */
+const ADMIN = "OWNER_JONNY";
+const DEV_PASSWORD = "OWNER1";
+
+/* 🔥 FIREBASE */
+firebase.initializeApp({
+  apiKey: "AIzaSyDs--eS_Mf3Bp99nU820MkvnBan6l6-UF4",
+  authDomain: "moneyyyy-clicker.firebaseapp.com",
+  databaseURL: "https://moneyyyy-clicker-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "moneyyyy-clicker"
+});
+const db = firebase.database();
+
+/* 🔥 PSEUDO */
+let pseudo = localStorage.getItem("pseudo");
+if(!pseudo){
+    pseudo = prompt("Choisis ton pseudo");
+    localStorage.setItem("pseudo", pseudo);
+}
+
+/* 🔥 GAME VARS */
+let money=0,pv=100,auto1=0,auto2=0,multiplier=1;
+let auto1Cost=1000,auto2Cost=50000,healCost=2000;
+let rewardUnlocked=false;
+
+/* 🔥 UI */
+function updateUI(){
+    money=Math.floor(money);
+    document.getElementById("money").textContent=money;
+    document.getElementById("pv").textContent=pv;
+    document.getElementById("pvBar").style.width=pv+"%";
+}
+
+/* 🔥 SAVE / LOAD */
+function save(){
+    db.ref("players/"+pseudo).set({money,pv,auto1,auto2,multiplier,auto1Cost,auto2Cost,healCost,rewardUnlocked});
+}
+db.ref("players/"+pseudo).once("value").then(s=>{
+    if(s.exists()) Object.assign(window,s.val());
+    updateUI();
+});
+
+/* 🔥 CLICK */
+clickImage.onclick=()=>{
+    money+=1*multiplier;
+    pv-=2;if(pv<=0)pv=100;
+    document.getElementById("hitSound").currentTime=0;
+    document.getElementById("hitSound").play();
+    updateUI();save();
+};
+
+/* 🔥 SHOP */
+auto1.onclick=()=>{if(money>=auto1Cost){money-=auto1Cost;auto1++;auto1Cost*=1.7;updateUI();save();}};
+auto2.onclick=()=>{if(money>=auto2Cost){money-=auto2Cost;auto2++;auto2Cost*=2;updateUI();save();}};
+heal.onclick=()=>{if(money>=healCost){money-=healCost;pv=Math.min(100,pv+50);healCost*=1.5;updateUI();save();}};
+
+/* 🔥 AUTO */
+setInterval(()=>{money+=auto1+auto2*5;updateUI();save();},1000);
+
+/* 🔥 ANNOUNCE */
+function show(msg){
+    let a=document.getElementById("announcement");
+    a.textContent=msg;a.style.display="block";
+    setTimeout(()=>a.style.display="none",3000);
+}
+db.ref("announcements").limitToLast(10).on("child_added",s=>{
+    show(s.val());
+});
+
+/* 🔥 SECRET CONSOLE */
+const secret=document.createElement("div");
+secret.style.position="fixed";secret.style.bottom=0;secret.style.left=0;
+secret.style.width="40px";secret.style.height="40px";secret.style.opacity=0;
+document.body.appendChild(secret);
+secret.onclick=()=>{
+    let p=prompt("Mot de passe ?");
+    if(p===DEV_PASSWORD) devConsole.style.display="block";
+};
+
+/* 🔥 COMMANDES */
+runCommand.onclick=()=>{
+    let cmd=commandMenu.value;
+    let param=consoleInput.value;
+    if(pseudo!==ADMIN) return alert("Admin only");
+    if(cmd==="givemoney"){money+=parseInt(param)||0;save();}
+    if(cmd==="announce") db.ref("announcements").push("👑 "+ADMIN+" : "+param);
+};
+</script>
+
+</body>
+  </html>
